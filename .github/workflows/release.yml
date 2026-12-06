@@ -124,8 +124,8 @@ jobs:
           path: logs/
           if-no-files-found: ignore
 
-      # Check the embedded debsigs signature the way an installing machine
-      # would: debsig-verify with a policy and keyring for the signing key.
+      # Check the embedded debsigs signature of both .debs the way an installing
+      # machine would: debsig-verify with a policy and keyring for the signing key.
       - name: Verify package signature
         shell: bash
         env:
@@ -148,7 +148,14 @@ jobs:
             </Verification>
           </Policy>
           POLICY
-          for deb in dist/*.deb; do
+          # Check every package this job built: heraldo's and ble-beacon's.
+          # Fail if either is missing, so a skipped package can't pass unchecked.
+          shopt -s nullglob
+          debs=(dist/heraldo_*.deb dist/ble-beacon_*.deb)
+          for pkg in heraldo ble-beacon; do
+            ls dist/${pkg}_*.deb >/dev/null 2>&1 || { echo "::error title=Missing package::no dist/${pkg}_*.deb to verify"; exit 1; }
+          done
+          for deb in "${debs[@]}"; do
             # Diagnostics for a "Failed verification" with no other detail:
             # confirm control.tar/data.tar got the .xz compression build.sh
             # requests (not dpkg-deb's zstd default, which debsigs 0.1.26
